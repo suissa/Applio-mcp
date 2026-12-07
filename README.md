@@ -99,3 +99,56 @@ Applio is made possible thanks to these projects and their references:
 <a href="https://github.com/IAHispano/Applio/graphs/contributors" target="_blank">
   <img src="https://contrib.rocks/image?repo=IAHispano/Applio" />
 </a>
+
+
+## Model Context Protocol (MCP)
+
+Applio exposes its native backend to MCP clients through `mcp_server.py`. The MCP server calls the same `core.py` inference, TTS, training, model export, blending and analysis pipelines used by the Gradio interface; it does not reimplement voice conversion.
+
+### Available tools
+
+- **Runtime and assets:** `applio_status`, `list_models`, `list_audio_files`, `list_training_projects`
+- **Voice conversion:** `convert_voice`, `batch_convert`
+- **Speech synthesis:** `synthesize_speech` (Applio TTS, optionally followed by RVC conversion)
+- **Training pipeline:** `preprocess_dataset`, `extract_features`, `train_voice_model`, `build_model_index`, `read_training_log`
+- **Model management:** `download_voice_model`, `inspect_model`, `export_model_onnx`, `blend_voice_models`
+- **Audio and runtime:** `analyze_audio`, `start_tensorboard`
+- **Shared settings:** `get_applio_settings`, `update_applio_settings` (reads/patches the same `assets/config.json` used by the frontend)
+
+### Run locally (stdio)
+
+Install the normal Applio dependencies, then the MCP SDK:
+
+```bash
+pip install -r requirements.txt
+python mcp_server.py
+```
+
+Configure an MCP client to launch `python mcp_server.py` with the repository as its working directory. On Windows, use the Python executable from the Applio environment.
+
+### Run as an HTTP MCP service
+
+```bash
+python mcp_server.py --transport streamable-http --host 127.0.0.1 --port 8000
+```
+
+The Streamable HTTP endpoint is exposed at `http://127.0.0.1:8000/mcp`.
+
+With Docker Compose, start both services:
+
+```bash
+docker compose up --build
+```
+
+The Gradio frontend remains on port `6969`; the MCP service is on port `8000`. Both containers mount the same repository directory so models, generated audio, logs and configuration remain shared.
+
+### File access
+
+For safety, file tools accept paths inside the Applio checkout by default. To allow user-selected audio or dataset folders elsewhere on the host, set `APPLIO_ALLOWED_PATHS` to a path-separated list of explicitly trusted directories (use `;` on Windows and `:` on Linux/macOS). Do not expose the HTTP MCP endpoint to an untrusted network: it can run inference, train models and modify Applio settings.
+
+### Operational notes
+
+- GPU inference and training run in the MCP process and use the same installed PyTorch/ROCm/CUDA environment as Applio.
+- Training is synchronous: a training tool call remains active until its underlying Applio stage returns.
+- Run the MCP server from the repository root (or use the Python environment and working directory configured for Applio).
+- Model downloads accept HTTP(S) URLs supported by Applio's existing downloader.
