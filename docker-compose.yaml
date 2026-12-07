@@ -6,7 +6,32 @@ services:
       context: ./
       dockerfile: Dockerfile
     ports:
-      - "6969"
+      - "6969:6969"
+    volumes:
+      - ./:/app
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  # Shares the same checkout, models, config and audio files as the Gradio app.
+  # MCP is a separate process so the UI and tools do not block each other's event loops.
+  mcp:
+    build:
+      context: ./
+      dockerfile: Dockerfile
+    command: ["mcp_server.py", "--transport", "streamable-http", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./:/app
+    environment:
+      APPLIO_ALLOWED_PATHS: /app
+    depends_on:
+      - applio
     deploy:
       resources:
         reservations:
