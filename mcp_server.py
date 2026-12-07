@@ -16,10 +16,15 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 
 ROOT = Path(__file__).resolve().parent
-CONFIG_PATH = ROOT / "assets" / "config.json"
+os.environ.setdefault("APPLIO_ROOT", str(ROOT))
+# Match app.py's default config location so UI and MCP mutate the same file.
+os.environ.setdefault("APPLIO_CONFIG_FILE", str(ROOT / "assets" / "config.json"))
+from rvc.lib.user_config import config_path, get_logs_dir
+
+CONFIG_PATH = config_path()
 AUDIO_DIR = ROOT / "assets" / "audios"
-LOGS_DIR = ROOT / "logs"
-WEIGHTS_DIR = ROOT / "logs"
+LOGS_DIR = Path(get_logs_dir()).resolve()
+WEIGHTS_DIR = LOGS_DIR
 _lock = threading.RLock()
 
 mcp = FastMCP(
@@ -43,6 +48,8 @@ def _path(value: str | os.PathLike[str], *, must_exist: bool = True) -> Path:
         raise ValueError("A non-empty filesystem path is required.")
     path = Path(value).expanduser().resolve()
     allowed = [ROOT.resolve()]
+    if "LOGS_DIR" in globals():
+        allowed.append(Path(LOGS_DIR).resolve())
     extra = os.getenv("APPLIO_ALLOWED_PATHS", "")
     allowed.extend(Path(p).expanduser().resolve() for p in extra.split(os.pathsep) if p)
     if not any(path == base or base in path.parents for base in allowed):
@@ -61,7 +68,7 @@ def _safe_name(name: str) -> str:
 
 
 def _model_files() -> list[dict[str, Any]]:
-    roots = [ROOT / "logs", ROOT / "assets" / "weights"]
+    roots = [LOGS_DIR, ROOT / "assets" / "weights"]
     found: list[dict[str, Any]] = []
     for base in roots:
         if not base.exists():
