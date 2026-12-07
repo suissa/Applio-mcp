@@ -3,3 +3,6 @@
 # Gradio interface dependencies
 gradio==6.20.0
 pypresence==4.6.2
+
+# Model Context Protocol server
+mcp[cli]>=1.9,<2
